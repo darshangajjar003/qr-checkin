@@ -130,7 +130,7 @@ let scanner = null, timers = [], renderId = 0;
 const guard = () => { const t = renderId; return () => t === renderId; };
 async function stopCam() { if (scanner) { const s = scanner; scanner = null; try { await s.stop(); } catch { } try { s.clear(); } catch { } } }
 async function route() {
-  renderId++; timers.forEach(clearInterval); timers = []; await stopCam();
+  renderId++; timers.forEach(clearInterval); timers = []; window._popCleanup?.(); await stopCam();
   const h = (location.hash || '#/').split('?')[0];
   for (const [pat, fn, role] of routes) {
     const m = h.match(new RegExp('^' + pat.replace(/:\w+/g, '([^/]+)') + '$'));
@@ -330,23 +330,31 @@ async function scan() {
   }
   stats(); timers.push(setInterval(stats, 20000));
 
-  let lastCode = '', lastAt = 0, inFlight = false;
+  let lastCode = '', lastAt = 0, inFlight = false, popupOpen = false;
   async function submit(code, method) {
-    if (inFlight) return; inFlight = true;
+    if (inFlight || popupOpen) return; inFlight = true;
+    pauseCam();
     $('#res').innerHTML = '<div class="res"><b>Checking…</b></div>';
+    let out;
     try {
-      const out = await api('scan/checkin', { method: 'POST', body: { code, sessionId: Number(ss.value), method } });
+      out = await api('scan/checkin', { method: 'POST', body: { code, sessionId: Number(ss.value), method } });
       if (!ok()) return;
       $('#res').innerHTML = showRes(out);
-      if (navigator.vibrate) navigator.vibrate(out.result === 'success' ? 120 : [80, 60, 80]);
       stats();
-    } catch (e) { $('#res').innerHTML = `<div class="res er"><b>Could not check in</b><span class="sm">${esc(e.message)}</span></div>`; }
-    finally { inFlight = false; }
+    } catch (e) {
+      out = { result: 'error', message: e.message };
+      $('#res').innerHTML = `<div class="res er"><b>Could not check in</b><span class="sm">${esc(e.message)}</span></div>`;
+    } finally { inFlight = false; }
+    const good = out.result === 'success';
+    beep(good);
+    if (navigator.vibrate) try { navigator.vibrate(good ? 150 : [90, 70, 90, 70, 90]); } catch { }
+    showPopup(out);
   }
-  const onCode = (code) => { if (code === lastCode && Date.now() - lastAt < 4000) return; lastCode = code; lastAt = Date.now(); submit(code, 'qr'); };
+  const onCode = (code) => { if (popupOpen || (code === lastCode && Date.now() - lastAt < 4000)) return; lastCode = code; lastAt = Date.now(); submit(code, 'qr'); };
 
-  $('#cam').onclick = async () => {
-    if (scanner) { await stopCam(); $('#cam').textContent = 'Start camera'; return; }
+  function pauseCam() { if (scanner) try { scanner.pause(true); } catch { } }
+  async function startCam() {
+    unlockAudio();
     busy($('#cam'), true, 'Starting…');
     try {
       await loadScript(SCANNER_LIB);
@@ -357,11 +365,33 @@ async function scan() {
       scanner = null; busy($('#cam'), false);
       $('#res').innerHTML = `<div class="res er"><b>Camera unavailable</b><span class="sm">${esc(e.message || e)}. Allow camera permission, or use “Scan from image” / manual check-in.</span></div>`;
     }
+  }
+  async function newScan() {
+    closePopup(); lastCode = '';
+    if (scanner) { try { scanner.resume(); } catch { await stopCam(); await startCam(); } }
+    else await startCam();
+    $('#reader').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  async function closeScan() { closePopup(); await stopCam(); $('#cam').textContent = 'Start camera'; }
+  function closePopup() { popupOpen = false; $('#pop')?.remove(); document.removeEventListener('keydown', popKeys); }
+  function popKeys(e) { if (e.key === 'Enter') { e.preventDefault(); newScan(); } else if (e.key === 'Escape') closeScan(); }
+  function showPopup(out) {
+    closePopup(); popupOpen = true; window._popCleanup = closePopup;
+    const el = document.createElement('div'); el.id = 'pop'; el.className = 'modal'; el.innerHTML = popupHtml(out);
+    document.body.appendChild(el);
+    $('#pclose').onclick = closeScan; $('#pnew').onclick = newScan;
+    document.addEventListener('keydown', popKeys);
+    $('#pnew').focus();
+  }
+
+  $('#cam').onclick = async () => {
+    if (scanner) { await stopCam(); $('#cam').textContent = 'Start camera'; return; }
+    await startCam();
   };
   $('#img').onchange = async (e) => {
-    const file = e.target.files[0]; if (!file) return; await stopCam(); $('#cam').textContent = 'Start camera';
+    const file = e.target.files[0]; if (!file) return; unlockAudio(); await stopCam(); $('#cam').textContent = 'Start camera';
     try { await loadScript(SCANNER_LIB); const h = new Html5Qrcode('reader'); const t = await h.scanFile(file, false); h.clear(); lastCode = ''; onCode(t); }
-    catch { $('#res').innerHTML = '<div class="res er"><b>No QR found</b><span class="sm">Could not read a QR code from that image.</span></div>'; }
+    catch { showPopup({ result: 'error', title: 'No QR found', message: 'Could not read a QR code from that image.' }); beep(false); }
     e.target.value = '';
   };
   $('#mf').onsubmit = async (e) => {
@@ -370,10 +400,39 @@ async function scan() {
     try {
       const { results: rs } = await api('scan/search', { query: { sessionId: ss.value, q: qv } });
       $('#mres').innerHTML = rs.length ? rs.map((r) => `<div class="sess row" style="justify-content:space-between"><div><b>${esc(r.name)}</b><div class="mu sm">${r.mobile} · ${esc(r.gender || '')} · ${esc(areaOf(r))} · Age ${age(r.dob)}</div></div>${r.checkedInAt ? `<span class="pill ok">In · ${fmtDT(r.checkedInAt)}</span>` : `<button class="btn sm" data-r="${r.id}">Check in</button>`}</div>`).join('') : '<p class="err">No registration found for this session.</p>';
-      $('#mres').querySelectorAll('[data-r]').forEach((b) => (b.onclick = async () => { await submit(b.dataset.r, 'manual'); $('#mres').innerHTML = ''; e.target.reset(); $('#res').scrollIntoView({ behavior: 'smooth', block: 'center' }); }));
+      $('#mres').querySelectorAll('[data-r]').forEach((b) => (b.onclick = async () => { unlockAudio(); $('#mres').innerHTML = ''; e.target.reset(); await submit(b.dataset.r, 'manual'); }));
     } catch (err) { $('#mres').innerHTML = `<p class="err">${esc(err.message)}</p>`; }
     finally { busy($('#msb'), false); }
   };
+}
+/* Scan result popup + sound */
+function popupHtml({ result, registration: r, title, message }) {
+  const kind = { success: 'ok', duplicate: 'wa' }[result] || 'er';
+  const icon = { ok: '✓', wa: '!', er: '✕' }[kind];
+  const heading = title || { success: 'Checked in', duplicate: 'Already checked in', wrong_session: 'Different session', invalid: 'Invalid QR' }[result] || 'Could not check in';
+  let body = '';
+  if (r) {
+    const rows = [['Mobile', r.mobile], ['Gender', r.gender || '—'], ['Area', areaOf(r)], ['Age', age(r.dob)]];
+    if (result === 'success') rows.push(['Time', fmtDT(r.checkedInAt)]);
+    if (result === 'duplicate') rows.push(['Checked in', fmtDT(r.checkedInAt)], ['By', r.checkedBy || '—']);
+    if (result === 'wrong_session') rows.push(['Registered for', `${r.sessionTitle} (${fmtD(r.sessionDate)})`]);
+    body = `<div class="pn">${esc(r.name)}</div><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
+  } else {
+    body = `<p class="pm">${esc(message || (result === 'invalid' ? 'This code is not a registration pass for this event.' : 'Please try again.'))}</p>`;
+  }
+  const hint = { duplicate: 'Do not allow a second entry with this pass.', wrong_session: 'This pass is for another session.' }[result];
+  return `<div class="card popc ${kind}" role="alertdialog" aria-live="assertive" aria-label="${esc(heading)}">
+    <div class="ic">${icon}</div><h2>${esc(heading)}</h2>${body}${hint ? `<p class="ph2">${hint}</p>` : ''}
+    <div class="pb2"><button class="btn g" id="pclose">Close</button><button class="btn" id="pnew">New scan</button></div></div>`;
+}
+let actx;
+function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch { } }
+function beep(good) {
+  try {
+    unlockAudio(); if (!actx) return;
+    const tones = good ? [[660, 0, 0.12], [990, 0.13, 0.18]] : [[260, 0, 0.18], [260, 0.25, 0.18], [260, 0.5, 0.18]];
+    tones.forEach(([f, t, d]) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = good ? 'sine' : 'square'; o.frequency.value = f; g.gain.value = good ? 0.25 : 0.12; o.connect(g); g.connect(actx.destination); const st = actx.currentTime + t; o.start(st); o.stop(st + d); });
+  } catch { }
 }
 function resPill(r) { return { success: '<span class="pill ok">Checked in</span>', duplicate: '<span class="pill wa">Already in</span>', wrong_session: '<span class="pill er">Other session</span>', invalid: '<span class="pill er">Invalid</span>' }[r] || esc(r); }
 function showRes({ result, registration: r }) {
