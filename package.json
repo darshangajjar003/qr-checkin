@@ -1,0 +1,19 @@
+{
+  "name": "isanpur-mahotsav-checkin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Study Circle registration & QR check-in for Isanpur Mandir Tri-Dashabdi Mahotsav",
+  "scripts": {
+    "dev": "node dev.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
+  }
+}
