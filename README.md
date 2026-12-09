@@ -46,7 +46,8 @@ To test against your Neon database instead: set `DATABASE_URL` before `npm run d
 5. **Deploy** (Deployments → Redeploy). Open the site, log in at `/#/login` as admin, then:
    - Sessions → edit the auto-created "Study Circle" session (date, time, venue, notes)
    - Users → create one **QR Scanner** account per gate volunteer
-   - Change `ADMIN_PASSWORD` later from Users → Reset password (the env var is only used once, to create the first admin)
+   - Check setup anytime at `https://<your-site>/api/health` — every item should be `true` / `ready`.
+   - Forgot the admin password? Set a new `ADMIN_PASSWORD` in Vercel and redeploy — while it is set, the admin account always uses it (resetting the admin from Users → Reset password only lasts until the next cold start, so change the env var instead).
 
 `vercel.json` pins the function to **Singapore (`sin1`)** to sit next to the Neon database — the nearest pair for users in India. If you pick a different Neon region, change `regions` to match.
 
