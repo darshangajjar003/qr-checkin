@@ -2,7 +2,8 @@
 'use strict';
 const APP_NAME = 'Isanpur Mandir Tri-Dashabdi Mahotsav';
 const LOGO = '/logo.webp';
-const AREAS = ['Isanpur/Maninagar', 'Vatva', 'Vastral', 'Other'];
+const AREAS = ['Isanpur', 'Maninagar', 'Vatva', 'Vastral', 'Other'];
+const GENDERS = ['Yuvak', 'Yuvati'];
 const SCANNER_LIB = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
 const LOGO_IMG = new Image(); LOGO_IMG.src = LOGO;
 
@@ -91,7 +92,7 @@ function drawQR(canvas, text, size) {
 function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function trim(c, t, w) { t = String(t); if (c.measureText(t).width <= w) return t; while (t.length && c.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; }
 function passImage(r) {
-  const s = r.session || {}, W = 720, H = 1120, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+  const s = r.session || {}, W = 720, H = 1170, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
   const SERIF = '"Cormorant Garamond",Georgia,serif', SANS = 'Mukta,system-ui,sans-serif';
   c.fillStyle = '#fbf5e9'; c.fillRect(0, 0, W, H);
   c.save(); rr(c, 14, 14, W - 28, H - 28, 28); c.clip(); c.fillStyle = '#fffdf7'; c.fillRect(0, 0, W, H);
@@ -110,9 +111,9 @@ function passImage(r) {
   c.drawImage(drawQR(document.createElement('canvas'), qrText(r), qs), qx, qy, qs, qs);
   c.textAlign = 'center'; c.fillStyle = '#7a1f2b'; c.font = `700 50px ${SERIF}`; c.fillText(trim(c, r.name, W - 112), W / 2, 808);
   c.fillStyle = '#806b5c'; c.font = '22px ui-monospace,Consolas,monospace'; c.fillText(r.id, W / 2, 846); c.textAlign = 'left';
-  c.fillStyle = '#f7ebe0'; rr(c, 48, 878, W - 96, 182, 18); c.fill();
-  let y = 930;
-  [['Venue', s.venue], ['Mobile', r.mobile], ['Area', areaOf(r)]].forEach(([k, v]) => { c.fillStyle = '#806b5c'; c.font = `500 24px ${SANS}`; c.fillText(k, 80, y); c.fillStyle = '#2e1a14'; c.font = `600 25px ${SANS}`; c.fillText(trim(c, v || '', W - 300), 210, y); y += 52; });
+  c.fillStyle = '#f7ebe0'; rr(c, 48, 878, W - 96, 214, 18); c.fill();
+  let y = 924;
+  [['Venue', s.venue], ['Mobile', r.mobile], ['Gender', r.gender || '—'], ['Area', areaOf(r)]].forEach(([k, v]) => { c.fillStyle = '#806b5c'; c.font = `500 24px ${SANS}`; c.fillText(k, 80, y); c.fillStyle = '#2e1a14'; c.font = `600 25px ${SANS}`; c.fillText(trim(c, v || '', W - 300), 210, y); y += 44; });
   c.fillStyle = '#806b5c'; c.font = `22px ${SANS}`; c.textAlign = 'center'; c.fillText(trim(c, s.notes || 'Show this QR at the entry gate.', W - 112), W / 2, H - 42);
   c.restore(); c.strokeStyle = '#c79a3e'; c.lineWidth = 3; rr(c, 14, 14, W - 28, H - 28, 28); c.stroke();
   return cv;
@@ -185,6 +186,7 @@ async function register() {
    <label>Mobile number *</label><input name="mobile" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile" autocomplete="tel-national">
    <div class="err" id="e-mobile"></div><div id="dupe"></div>
    <label>Full name *</label><input name="name" autocomplete="name" maxlength="100"><div class="err" id="e-name"></div>
+   <label>Gender *</label><div class="seg">${GENDERS.map((g) => `<label><input type="radio" name="gender" value="${g}"><span>${g}</span></label>`).join('')}</div><div class="err" id="e-gender"></div>
    <div class="grid2"><div><label>Date of birth *</label><input type="date" name="dob" min="1900-01-01" max="${todayStr()}"><div class="err" id="e-dob"></div></div>
    <div><label>Email</label><input type="email" name="email" autocomplete="email" maxlength="120"><div class="err" id="e-email"></div></div></div>
    <label>Area *</label><select name="area"><option value="">Select area</option>${AREAS.map((a) => `<option>${a}</option>`).join('')}</select><div class="err" id="e-area"></div>
@@ -215,6 +217,7 @@ async function register() {
     if (v.name.length < 2) E('name', 'Enter your name');
     if (!v.dob) E('dob', 'Select date of birth'); else if (v.dob > todayStr()) E('dob', 'Date of birth cannot be in the future');
     if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) E('email', 'Enter a valid email');
+    if (!GENDERS.includes(v.gender)) E('gender', 'Select Yuvak or Yuvati');
     if (!v.area) E('area', 'Select your area'); if (v.area === 'Other' && !v.areaOther) E('areaOther', 'Enter your area');
     if (!valid) return;
     busy($('#sb'), true, 'Registering…');
@@ -256,7 +259,7 @@ async function pass(id) {
   $('#app').innerHTML = `<div class="pass"><div class="ph">${TEMPLE()}<div class="tx"><div class="k">TRI-DASHABDI MAHOTSAV</div><div class="t">${esc(s.title)}</div></div><img src="${LOGO}" alt=""></div>
    <div class="pb"><div class="qrw"><canvas id="qr"></canvas></div><div class="nm">${esc(r.name)}</div><span class="tag">${r.id}</span>
    <div style="margin-top:8px">${r.checkedInAt ? `<span class="pill ok">Checked in · ${fmtDT(r.checkedInAt)}</span>` : '<span class="pill wa">Not checked in yet</span>'}</div>
-   <dl><dt>Date</dt><dd>${fmtD(s.date)}</dd><dt>Time</dt><dd>${fmtT(s.start)}${s.end ? ' – ' + fmtT(s.end) : ''}</dd><dt>Venue</dt><dd>${esc(s.venue)}</dd><dt>Mobile</dt><dd>${r.mobile}</dd><dt>Area</dt><dd>${esc(areaOf(r))}</dd></dl>
+   <dl><dt>Date</dt><dd>${fmtD(s.date)}</dd><dt>Time</dt><dd>${fmtT(s.start)}${s.end ? ' – ' + fmtT(s.end) : ''}</dd><dt>Venue</dt><dd>${esc(s.venue)}</dd><dt>Mobile</dt><dd>${r.mobile}</dd><dt>Gender</dt><dd>${esc(r.gender || '—')}</dd><dt>Area</dt><dd>${esc(areaOf(r))}</dd></dl>
    ${s.notes ? `<p class="mu sm" style="text-align:left">${esc(s.notes)}</p>` : ''}
    <div class="row" style="margin-top:16px;justify-content:center"><button class="btn" id="dl">Download</button><button class="btn o" id="sh">Share</button></div>
    <p class="mu sm" style="margin-top:14px">Lost this page? Fetch it anytime from <a href="#/find">My QR</a> with your mobile number.</p></div></div>`;
@@ -366,7 +369,7 @@ async function scan() {
     busy($('#msb'), true, '…');
     try {
       const { results: rs } = await api('scan/search', { query: { sessionId: ss.value, q: qv } });
-      $('#mres').innerHTML = rs.length ? rs.map((r) => `<div class="sess row" style="justify-content:space-between"><div><b>${esc(r.name)}</b><div class="mu sm">${r.mobile} · ${esc(areaOf(r))} · Age ${age(r.dob)}</div></div>${r.checkedInAt ? `<span class="pill ok">In · ${fmtDT(r.checkedInAt)}</span>` : `<button class="btn sm" data-r="${r.id}">Check in</button>`}</div>`).join('') : '<p class="err">No registration found for this session.</p>';
+      $('#mres').innerHTML = rs.length ? rs.map((r) => `<div class="sess row" style="justify-content:space-between"><div><b>${esc(r.name)}</b><div class="mu sm">${r.mobile} · ${esc(r.gender || '')} · ${esc(areaOf(r))} · Age ${age(r.dob)}</div></div>${r.checkedInAt ? `<span class="pill ok">In · ${fmtDT(r.checkedInAt)}</span>` : `<button class="btn sm" data-r="${r.id}">Check in</button>`}</div>`).join('') : '<p class="err">No registration found for this session.</p>';
       $('#mres').querySelectorAll('[data-r]').forEach((b) => (b.onclick = async () => { await submit(b.dataset.r, 'manual'); $('#mres').innerHTML = ''; e.target.reset(); $('#res').scrollIntoView({ behavior: 'smooth', block: 'center' }); }));
     } catch (err) { $('#mres').innerHTML = `<p class="err">${esc(err.message)}</p>`; }
     finally { busy($('#msb'), false); }
@@ -374,7 +377,7 @@ async function scan() {
 }
 function resPill(r) { return { success: '<span class="pill ok">Checked in</span>', duplicate: '<span class="pill wa">Already in</span>', wrong_session: '<span class="pill er">Other session</span>', invalid: '<span class="pill er">Invalid</span>' }[r] || esc(r); }
 function showRes({ result, registration: r }) {
-  if (result === 'success') return `<div class="res ok"><b>✓ Checked in</b>${esc(r.name)} · ${r.mobile}<br><span class="sm">${esc(areaOf(r))} · Age ${age(r.dob)} · ${fmtDT(r.checkedInAt)}</span></div>`;
+  if (result === 'success') return `<div class="res ok"><b>✓ Checked in</b>${esc(r.name)} · ${r.mobile}<br><span class="sm">${esc(r.gender || '')} · ${esc(areaOf(r))} · Age ${age(r.dob)} · ${fmtDT(r.checkedInAt)}</span></div>`;
   if (result === 'duplicate') return `<div class="res wa"><b>Already checked in</b>${esc(r.name)} · ${r.mobile}<br><span class="sm">at ${fmtDT(r.checkedInAt)} by ${esc(r.checkedBy || '-')}</span></div>`;
   if (result === 'wrong_session') return `<div class="res er"><b>Different session</b>${esc(r.name)} is registered for “${esc(r.sessionTitle)}” (${fmtD(r.sessionDate)})</div>`;
   return '<div class="res er"><b>✕ Invalid QR</b><span class="sm">This code is not a registration pass.</span></div>';
@@ -419,10 +422,11 @@ async function adminDash() {
    </div>
    <div class="grid2">
     <div class="card"><h3>Check-in progress</h3><div class="prog"><i style="width:${pct}%"></i></div><p class="mu sm">${k.checkedIn} of ${k.registered} arrived</p>
-      <h3 style="margin-top:18px">Registrations by area</h3>${bars(areaMap, AREAS.filter((a) => areaMap[a]))}</div>
+      <h3 style="margin-top:18px">Registrations by area</h3>${bars(areaMap, [...AREAS, ...Object.keys(areaMap).filter((a) => !AREAS.includes(a))].filter((a) => areaMap[a]))}</div>
     <div class="card"><h3>Check-ins by hour</h3>${hr.length ? cols(hr.map((h) => (h % 12 || 12) + (h < 12 ? 'a' : 'p')), hr.map((h) => hc[h])) : '<p class="mu sm">No check-ins yet</p>'}
       <h3 style="margin-top:18px">Age groups</h3>${bars(ageMap, ['Under 13', '13–17', '18–25', '26–40', '41–60', '60+'].filter((a) => ageMap[a]))}</div>
    </div>
+   <div class="card"><h3>Yuvak / Yuvati</h3><div class="tw"><table><tr><th>Gender</th><th>Registered</th><th>Checked in</th><th>Yet to arrive</th><th style="width:40%">Arrived</th></tr>${d.genders.sort((a, b) => GENDERS.indexOf(a.k) - GENDERS.indexOf(b.k) || 0).map((g) => `<tr><td><b>${esc(g.k)}</b></td><td>${g.n}</td><td>${g.in}</td><td>${g.n - g.in}</td><td><div class="prog"><i style="width:${g.n ? Math.round(g.in / g.n * 100) : 0}%"></i></div></td></tr>`).join('') || '<tr><td colspan=5 class="mu">No registrations yet</td></tr>'}</table></div></div>
    <div class="card"><h3>Registrations — last 14 days</h3>${cols(days.map((x) => x.slice(8)), days.map((x) => dm[x] || 0))}</div>
    <div class="grid2">
     <div class="card"><h3>Scans per scanner</h3><div class="tw"><table><tr><th>User</th><th>Scans</th><th>Check-ins</th><th>Last scan</th></tr>${d.scanners.map((p) => `<tr><td>${esc(p.name)}<div class="mu sm">${esc(p.username)}</div></td><td>${p.scans}</td><td>${p.ok}</td><td class="sm">${fmtDT(p.last)}</td></tr>`).join('') || '<tr><td colspan=4 class="mu">No scanners</td></tr>'}</table></div></div>
@@ -435,19 +439,19 @@ async function adminDash() {
 }
 
 /* ============ ADMIN: REGISTRATIONS ============ */
-const regF = { st: '', q: '' };
+const regF = { st: '', g: '', q: '' };
 async function adminRegs() {
   const ok = guard(); shell('#/admin/registrations', '<div class="loading"><i></i><div>Loading registrations…</div></div>');
   const sid = pref('regs_sess');
   const [list, { registrations: all }] = await Promise.all([sessionList(), api('admin/registrations', { query: { sessionId: sid } })]);
   if (!ok()) return;
   $('#pane').innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:14px"><h1 style="margin:0">Registrations</h1><button class="btn o" id="exp">Export CSV</button></div>
-   <div class="card"><div class="row">${sessFilter('fs', sid, list)}<select id="fst" style="width:auto"><option value="">All status</option><option value="in" ${regF.st === 'in' ? 'selected' : ''}>Checked in</option><option value="out" ${regF.st === 'out' ? 'selected' : ''}>Not checked in</option></select><input id="fq" placeholder="Search name, mobile, email, pass ID, area" value="${esc(regF.q)}" style="flex:1;min-width:200px"></div>
+   <div class="card"><div class="row">${sessFilter('fs', sid, list)}<select id="fst" style="width:auto"><option value="">All status</option><option value="in" ${regF.st === 'in' ? 'selected' : ''}>Checked in</option><option value="out" ${regF.st === 'out' ? 'selected' : ''}>Not checked in</option></select><select id="fg" style="width:auto"><option value="">Yuvak & Yuvati</option>${GENDERS.map((g) => `<option ${regF.g === g ? 'selected' : ''}>${g}</option>`).join('')}</select><input id="fq" placeholder="Search name, mobile, email, pass ID, area" value="${esc(regF.q)}" style="flex:1;min-width:200px"></div>
    <div id="tb" style="margin-top:12px"></div></div>`;
-  const rows = () => all.filter((r) => (!regF.st || (regF.st === 'in') === !!r.checkedInAt) && (!regF.q || [r.name, r.mobile, r.email, r.id, areaOf(r)].join(' ').toLowerCase().includes(regF.q.toLowerCase())));
+  const rows = () => all.filter((r) => (!regF.st || (regF.st === 'in') === !!r.checkedInAt) && (!regF.g || r.gender === regF.g) && (!regF.q || [r.name, r.mobile, r.email, r.id, areaOf(r)].join(' ').toLowerCase().includes(regF.q.toLowerCase())));
   const draw = () => {
     const rs = rows();
-    $('#tb').innerHTML = `<p class="mu sm">${rs.length} of ${all.length} records</p><div class="tw"><table><tr><th>Name</th><th>Mobile / Email</th><th>Age</th><th>Area</th><th>Session</th><th>Registered</th><th>Check-in</th><th></th></tr>${rs.slice(0, 300).map((r) => `<tr><td><b>${esc(r.name)}</b><div class="tag">${r.id}</div></td><td>${r.mobile}<div class="mu sm">${esc(r.email)}</div></td><td>${age(r.dob)}</td><td>${esc(areaOf(r))}</td><td class="sm">${esc(r.sessionTitle)}</td><td class="sm">${fmtDT(r.createdAt)}</td><td>${r.checkedInAt ? `<span class="pill ok">In</span><div class="mu sm">${fmtDT(r.checkedInAt)}<br>by ${esc(r.checkedBy || '-')}</div>` : '<span class="pill wa">Pending</span>'}</td><td><div class="row"><a class="btn g sm" href="#/pass/${r.id}">QR</a>${r.checkedInAt ? `<button class="btn g sm" data-u="${r.id}">Undo</button>` : ''}<button class="btn d sm" data-d="${r.id}">Delete</button></div></td></tr>`).join('')}</table></div>${rs.length > 300 ? '<p class="mu sm">Showing first 300 — refine the search or export CSV for all.</p>' : ''}`;
+    $('#tb').innerHTML = `<p class="mu sm">${rs.length} of ${all.length} records</p><div class="tw"><table><tr><th>Name</th><th>Mobile / Email</th><th>Gender</th><th>Age</th><th>Area</th><th>Session</th><th>Registered</th><th>Check-in</th><th></th></tr>${rs.slice(0, 300).map((r) => `<tr><td><b>${esc(r.name)}</b><div class="tag">${r.id}</div></td><td>${r.mobile}<div class="mu sm">${esc(r.email)}</div></td><td>${esc(r.gender || '—')}</td><td>${age(r.dob)}</td><td>${esc(areaOf(r))}</td><td class="sm">${esc(r.sessionTitle)}</td><td class="sm">${fmtDT(r.createdAt)}</td><td>${r.checkedInAt ? `<span class="pill ok">In</span><div class="mu sm">${fmtDT(r.checkedInAt)}<br>by ${esc(r.checkedBy || '-')}</div>` : '<span class="pill wa">Pending</span>'}</td><td><div class="row"><a class="btn g sm" href="#/pass/${r.id}">QR</a>${r.checkedInAt ? `<button class="btn g sm" data-u="${r.id}">Undo</button>` : ''}<button class="btn d sm" data-d="${r.id}">Delete</button></div></td></tr>`).join('')}</table></div>${rs.length > 300 ? '<p class="mu sm">Showing first 300 — refine the search or export CSV for all.</p>' : ''}`;
     $('#tb').querySelectorAll('[data-d]').forEach((b) => (b.onclick = async () => {
       const r = all.find((x) => x.id === b.dataset.d); if (!confirm(`Delete registration of ${r.name} (${r.mobile})? This cannot be undone.`)) return;
       try { await api('admin/registrations', { method: 'DELETE', query: { id: r.id } }); all.splice(all.indexOf(r), 1); toast('Registration deleted'); draw(); } catch (e) { alert(e.message); }
@@ -460,9 +464,10 @@ async function adminRegs() {
   draw();
   $('#fs').onchange = (e) => { pref('regs_sess', e.target.value); adminRegs(); };
   $('#fst').onchange = (e) => { regF.st = e.target.value; draw(); };
+  $('#fg').onchange = (e) => { regF.g = e.target.value; draw(); };
   $('#fq').oninput = (e) => { regF.q = e.target.value; draw(); };
-  $('#exp').onclick = () => csv('registrations.csv', [['Pass ID', 'Name', 'DOB', 'Age', 'Mobile', 'Email', 'Area', 'Session', 'Session date', 'Registered at', 'Checked in', 'Check-in time', 'Scanned by'],
-    ...rows().map((r) => [r.id, r.name, r.dob, age(r.dob), r.mobile, r.email, areaOf(r), r.sessionTitle, r.sessionDate, new Date(r.createdAt).toLocaleString('en-IN'), r.checkedInAt ? 'Yes' : 'No', r.checkedInAt ? new Date(r.checkedInAt).toLocaleString('en-IN') : '', r.checkedBy || ''])]);
+  $('#exp').onclick = () => csv('registrations.csv', [['Pass ID', 'Name', 'Gender', 'DOB', 'Age', 'Mobile', 'Email', 'Area', 'Session', 'Session date', 'Registered at', 'Checked in', 'Check-in time', 'Scanned by'],
+    ...rows().map((r) => [r.id, r.name, r.gender || '', r.dob, age(r.dob), r.mobile, r.email, areaOf(r), r.sessionTitle, r.sessionDate, new Date(r.createdAt).toLocaleString('en-IN'), r.checkedInAt ? 'Yes' : 'No', r.checkedInAt ? new Date(r.checkedInAt).toLocaleString('en-IN') : '', r.checkedBy || ''])]);
 }
 
 /* ============ ADMIN: SESSIONS ============ */
