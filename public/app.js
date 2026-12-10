@@ -10,7 +10,7 @@ const LOGO_IMG = new Image(); LOGO_IMG.src = LOGO;
 /* Temple silhouette (line-art) */
 const TEMPLE_D = 'M6 132H194V124H6Z M16 124H184V116H16Z M58 116V84H142V116Z M92 116V100Q100 88 108 100V116Z M66 108V96Q71 90 76 96V108Z M124 108V96Q129 90 134 96V108Z M62 84V80H138V84Z M72 80Q76 52 100 22Q124 52 128 80Z M96 22H104V16H96Z M99 16V2H101V16Z M101 2L118 7L101 12Z M24 116V92H58V116Z M34 116V104Q41 96 48 104V116Z M22 92Q40 60 58 92Z M40 76V68H42V76Z M42 68L50 71L42 74Z M142 116V92H176V116Z M152 116V104Q159 96 166 104V116Z M142 92Q160 60 178 92Z M158 76V68H160V76Z M160 68L168 71L160 74Z';
 const TEMPLE = (cls = '') => `<svg class="${cls}" viewBox="0 0 200 134" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${TEMPLE_D}"/></svg>`;
-const banner = (t, sub, kick = 'Study Circle') => `<div class="bn">${TEMPLE()}<div class="k">${esc(kick)}</div><h2>${esc(t)}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`;
+const banner = (t, sub, kick = 'Tri-Dashabdi Mahotsav') => `<div class="bn">${TEMPLE()}<div class="k">${esc(kick)}</div><h2>${esc(t)}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`;
 
 /* ============ API & AUTH ============ */
 const auth = { token: localStorage.getItem('sc_token'), user: JSON.parse(localStorage.getItem('sc_user') || 'null') };
@@ -121,10 +121,10 @@ function passImage(r) {
 
 /* ============ ROUTER ============ */
 const routes = [
-  ['#/', home], ['#/register', register], ['#/find', find], ['#/pass/:id', pass], ['#/login', login], ['#/logout', logout],
+  ['#/', home], ['#/register', register], ['#/register/:id', register], ['#/find', find], ['#/pass/:id', pass], ['#/login', login], ['#/logout', logout],
   ['#/scan', scan, 'scanner'],
   ['#/admin', adminDash, 'admin'], ['#/admin/registrations', adminRegs, 'admin'], ['#/admin/sessions', adminSessions, 'admin'],
-  ['#/admin/users', adminUsers, 'admin'], ['#/admin/scanners', adminScanners, 'admin'], ['#/admin/logs', adminLogs, 'admin'],
+  ['#/admin/users', adminUsers, 'admin'], ['#/admin/settings', adminSettings, 'admin'], ['#/admin/scanners', adminScanners, 'admin'], ['#/admin/logs', adminLogs, 'admin'],
 ];
 let scanner = null, timers = [], renderId = 0;
 const guard = () => { const t = renderId; return () => t === renderId; };
@@ -145,7 +145,7 @@ async function route() {
   }
   nav(); $('#app').innerHTML = `<div class="card narrow">${banner('Page not found', '')}<a class="btn" href="#/">Go home</a></div>`;
 }
-function brand() { $('#brand').innerHTML = `<img src="${LOGO}" alt="${APP_NAME} logo"><span><b>${APP_NAME}</b><small>Study Circle · Registration & Check-in</small></span>`; }
+function brand() { $('#brand').innerHTML = `<img src="${LOGO}" alt="${APP_NAME} logo"><span><b>${APP_NAME}</b><small>BAPS Swaminarayan Sanskardham, Isanpur</small></span>`; }
 function nav() {
   const u = me(), h = (location.hash || '#/').split('?')[0];
   const L = (href, t) => `<a href="${href}" class="${(h === href || (href !== '#/' && h.startsWith(href + '/'))) ? 'on' : ''}">${t}</a>`;
@@ -157,31 +157,68 @@ function nav() {
 window.addEventListener('hashchange', route);
 
 /* ============ PUBLIC: HOME ============ */
+const PIN = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg>';
+const bannerUrl = (e) => `/api/public/banner?id=${e.id}&v=${e.bannerV}`;
+const multiline = (t) => esc(t).replace(/\n/g, '<br>');
+const mapEmbed = (site) => `https://maps.google.com/maps?q=${encodeURIComponent(site.mapPin || site.address)}&z=16&output=embed`;
+
+function eventCard(e) {
+  const d = new Date(e.date + 'T00:00');
+  const isToday = e.date === todayStr();
+  const media = e.hasBanner
+    ? `<img class="evimg" src="${bannerUrl(e)}" alt="${esc(e.title)}" loading="lazy">`
+    : `<div class="evph">${TEMPLE()}<span>${esc(e.title)}</span></div>`;
+  let badge, action = '';
+  if (e.kind === 'open') badge = '<span class="pill n">Open for all · No registration needed</span>';
+  else if (e.open) {
+    badge = '<span class="pill ok">Registration open</span>';
+    action = `<a class="btn" href="#/register/${e.id}">Register now</a><a class="btn o" href="#/find">Get my QR</a>`;
+  } else {
+    badge = '<span class="pill er">Registration closed</span>';
+    action = `<a class="btn o" href="#/find">Already registered? Get my QR</a>`;
+  }
+  return `<article class="ev">${media}<div class="evb">
+    <div class="evh"><div class="evd"><span>${d.toLocaleDateString('en-IN', { month: 'short' })}</span><b>${d.getDate()}</b></div>
+      <div><h3>${esc(e.title)}</h3><div class="mu sm">${d.toLocaleDateString('en-IN', { weekday: 'long' })} · ${fmtT(e.start)}${e.end ? ' – ' + fmtT(e.end) : ''}</div>
+      <div class="mu sm">${esc(e.venue)}</div></div></div>
+    <div class="row" style="gap:6px">${isToday ? '<span class="pill today">Today</span>' : ''}${badge}</div>
+    ${e.description ? `<p class="desc">${multiline(e.description)}</p>` : ''}
+    ${action ? `<div class="act">${action}</div>` : ''}</div></article>`;
+}
+
 async function home() {
   const ok = guard(); loading();
-  const { sessions: os } = await api('public/sessions'); if (!ok()) return;
+  const { site, events } = await api('public/home'); if (!ok()) return;
+  const hasReg = events.some((e) => e.kind === 'registration');
   $('#app').innerHTML = `
   <div class="hero">${TEMPLE('temple')}<img class="logo" src="${LOGO}" alt=""><div class="in">
-   <div class="kick">${APP_NAME} · 1997–2027</div><h1>Study Circle</h1>
-   <p class="mu">Register once with your mobile number and receive your personal QR entry pass. Show it at the mandir gate for a quick, seamless check-in.</p>
-   ${os.length ? os.map((s) => `<div class="sess"><span class="pill ok">Registration open</span><br><b>${esc(s.title)}</b><div class="mu sm">${sessLine(s)} · ${esc(s.venue)}</div></div>`).join('') : '<div class="sess">No session is open for registration right now.</div>'}
-   <div class="row" style="margin-top:18px"><a class="btn gold" href="#/register">Register now</a><a class="btn o" href="#/find">Already registered? Get my QR</a></div></div></div>
-  <div class="orn"><span>✦ ✦ ✦</span></div>
-  <div class="grid3">
-   <div class="card step"><div class="n">1</div><h3>Register</h3><p class="mu sm">Fill in your name, date of birth, mobile, email and area.</p></div>
+   <div class="kick">${esc(site.venueName)}</div><h1>Tri-Dashabdi Mahotsav</h1>
+   <p class="mu">Celebrating 30 years of Isanpur Mandir · 1997 – 2027</p>
+   <p class="addr">${PIN}<span>${esc(site.address)}</span></p>
+   <div class="row" style="margin-top:18px"><button class="btn gold" id="toEvents">View events</button>${site.mapUrl ? `<a class="btn o" href="${esc(site.mapUrl)}" target="_blank" rel="noopener">Get directions</a>` : ''}</div></div></div>
+  <div class="sec-h" id="events"><div class="orn"><span>✦ ✦ ✦</span></div><h2>Mahotsav Events</h2><p class="mu">Some events need registration and a QR entry pass; others are open for all.</p></div>
+  ${events.length ? `<div class="evgrid">${events.map(eventCard).join('')}</div>` : '<div class="card" style="text-align:center"><p class="mu">Event details will be announced soon.</p></div>'}
+  ${hasReg ? `<div class="sec-h"><h2>How registration works</h2></div><div class="grid3">
+   <div class="card step"><div class="n">1</div><h3>Register</h3><p class="mu sm">Choose the event and fill in your name, gender, date of birth, mobile and area.</p></div>
    <div class="card step"><div class="n">2</div><h3>Save your QR pass</h3><p class="mu sm">Download or share the pass. Lost it? Fetch it again anytime with your mobile number.</p></div>
-   <div class="card step"><div class="n">3</div><h3>Check in at the gate</h3><p class="mu sm">Volunteers scan your QR and your arrival is recorded with the time.</p></div>
-  </div>`;
+   <div class="card step"><div class="n">3</div><h3>Check in at the gate</h3><p class="mu sm">Volunteers scan your QR and your arrival is recorded with the time.</p></div></div>` : ''}
+  <div class="sec-h"><h2>Venue</h2></div>
+  <div class="card venue"><div class="vgrid"><div class="vtx">
+    <div class="vk">${PIN} Mahotsav venue</div><h2>${esc(site.venueName)}</h2><p>${esc(site.address)}</p>
+    <div class="row">${site.mapUrl ? `<a class="btn" href="${esc(site.mapUrl)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''}<button class="btn o" id="copyAddr">Copy address</button></div></div>
+    <iframe src="${mapEmbed(site)}" title="Map of ${esc(site.venueName)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div></div>`;
+  $('#toEvents').onclick = () => $('#events').scrollIntoView({ behavior: 'smooth' });
+  $('#copyAddr').onclick = async () => { try { await navigator.clipboard.writeText(`${site.venueName}, ${site.address}`); toast('Address copied'); } catch { toast(site.address); } };
 }
 
 /* ============ PUBLIC: REGISTER ============ */
-async function register() {
+async function register(preId) {
   const ok = guard(); loading();
   const { sessions: os } = await api('public/sessions'); if (!ok()) return;
-  if (!os.length) { $('#app').innerHTML = `<div class="narrow"><div class="card">${banner('Registration closed', 'No session is accepting registrations right now.')}<a class="btn o" href="#/find">Fetch my existing QR</a></div></div>`; return; }
+  if (!os.length) { $('#app').innerHTML = `<div class="narrow"><div class="card">${banner('Registration closed', 'No event is accepting registrations right now.')}<a class="btn o" href="#/find">Fetch my existing QR</a></div></div>`; return; }
   $('#app').innerHTML = `<div class="narrow"><div class="card">${banner('Registration', 'Fill in your details to receive your QR entry pass')}
   <form id="f" novalidate>
-   <div class="${os.length === 1 ? 'hide' : ''}"><label>Session</label><select name="sessionId">${os.map((s) => `<option value="${s.id}">${esc(s.title)} — ${fmtD(s.date)}</option>`).join('')}</select></div>
+   <div class="${os.length === 1 ? 'hide' : ''}"><label>Event</label><select name="sessionId">${os.map((s) => `<option value="${s.id}" ${String(s.id) === String(preId) ? 'selected' : ''}>${esc(s.title)} — ${fmtD(s.date)}</option>`).join('')}</select></div>
    ${os.length === 1 ? `<div class="sess" style="margin-top:0"><b>${esc(os[0].title)}</b><div class="mu sm">${sessLine(os[0])} · ${esc(os[0].venue)}</div></div>` : ''}
    <label>Mobile number *</label><input name="mobile" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile" autocomplete="tel-national">
    <div class="err" id="e-mobile"></div><div id="dupe"></div>
@@ -204,7 +241,7 @@ async function register() {
       const { registrations } = await api('public/lookup', { query: { mobile: f.mobile.value } });
       const r = registrations.find((x) => String(x.sessionId) === f.sessionId.value);
       if (lastChecked !== key) return;
-      $('#dupe').innerHTML = r ? `<div class="res wa" style="text-align:left;padding:12px"><b style="font-size:17px">Already registered for this session</b><span class="sm">This mobile is registered as ${esc(r.name)}. <a href="#/pass/${r.id}">View QR pass →</a></span></div>` : '';
+      $('#dupe').innerHTML = r ? `<div class="res wa" style="text-align:left;padding:12px"><b style="font-size:17px">Already registered for this event</b><span class="sm">This mobile is registered as ${esc(r.name)}. <a href="#/pass/${r.id}">View QR pass →</a></span></div>` : '';
     } catch { /* non-blocking */ }
   };
   f.mobile.oninput = () => { f.mobile.value = f.mobile.value.replace(/\D/g, '').slice(0, 10); if (f.mobile.value.length === 10) chk(); else { $('#dupe').innerHTML = ''; lastChecked = ''; } };
@@ -304,14 +341,14 @@ async function scan() {
   const ok = guard(); loading();
   const u = me();
   const { sessions: list } = await api('scan/sessions'); if (!ok()) return;
-  if (!list.length) { $('#app').innerHTML = `<div class="narrow"><div class="card">${banner('Gate scanner', 'No sessions yet')}<p>Ask an admin to create a session.</p></div></div>`; return; }
+  if (!list.length) { $('#app').innerHTML = `<div class="narrow"><div class="card">${banner('Gate scanner', 'No events with registration yet')}<p>Ask an admin to create an event with registration.</p></div></div>`; return; }
   const today = todayStr();
   list.sort((a, b) => (a.date === today ? -1 : 0) - (b.date === today ? -1 : 0));
   const pref = localStorage.getItem('sc_scan_sess');
   const def = list.find((s) => String(s.id) === pref) ? pref : String(list[0].id);
   $('#app').innerHTML = `<div class="narrow">
-   <div class="card">${banner('Gate scanner', 'Signed in as ' + u.name, 'Study Circle · Check-in')}
-    <label>Checking in for session</label><select id="ss">${list.map((s) => `<option value="${s.id}" ${String(s.id) === def ? 'selected' : ''}>${esc(s.title)} — ${fmtD(s.date)}</option>`).join('')}</select>
+   <div class="card">${banner('Gate scanner', 'Signed in as ' + u.name, 'Gate check-in')}
+    <label>Checking in for event</label><select id="ss">${list.map((s) => `<option value="${s.id}" ${String(s.id) === def ? 'selected' : ''}>${esc(s.title)} — ${fmtD(s.date)}</option>`).join('')}</select>
     <div class="kpis" style="margin:14px 0 0;grid-template-columns:repeat(3,1fr)"><div class="kpi"><span>Checked in</span><b id="k1">–</b></div><div class="kpi"><span>Registered</span><b id="k2">–</b></div><div class="kpi"><span>My scans</span><b id="k3">–</b></div></div></div>
    <div class="card"><div id="reader"></div>
     <div class="row" style="margin-top:12px;justify-content:center"><button class="btn" id="cam">Start camera</button><label class="btn g" style="margin:0">Scan from image<input type="file" accept="image/*" id="img" hidden></label></div>
@@ -399,7 +436,7 @@ async function scan() {
     busy($('#msb'), true, '…');
     try {
       const { results: rs } = await api('scan/search', { query: { sessionId: ss.value, q: qv } });
-      $('#mres').innerHTML = rs.length ? rs.map((r) => `<div class="sess row" style="justify-content:space-between"><div><b>${esc(r.name)}</b><div class="mu sm">${r.mobile} · ${esc(r.gender || '')} · ${esc(areaOf(r))} · Age ${age(r.dob)}</div></div>${r.checkedInAt ? `<span class="pill ok">In · ${fmtDT(r.checkedInAt)}</span>` : `<button class="btn sm" data-r="${r.id}">Check in</button>`}</div>`).join('') : '<p class="err">No registration found for this session.</p>';
+      $('#mres').innerHTML = rs.length ? rs.map((r) => `<div class="sess row" style="justify-content:space-between"><div><b>${esc(r.name)}</b><div class="mu sm">${r.mobile} · ${esc(r.gender || '')} · ${esc(areaOf(r))} · Age ${age(r.dob)}</div></div>${r.checkedInAt ? `<span class="pill ok">In · ${fmtDT(r.checkedInAt)}</span>` : `<button class="btn sm" data-r="${r.id}">Check in</button>`}</div>`).join('') : '<p class="err">No registration found for this event.</p>';
       $('#mres').querySelectorAll('[data-r]').forEach((b) => (b.onclick = async () => { unlockAudio(); $('#mres').innerHTML = ''; e.target.reset(); await submit(b.dataset.r, 'manual'); }));
     } catch (err) { $('#mres').innerHTML = `<p class="err">${esc(err.message)}</p>`; }
     finally { busy($('#msb'), false); }
@@ -409,7 +446,7 @@ async function scan() {
 function popupHtml({ result, registration: r, title, message }) {
   const kind = { success: 'ok', duplicate: 'wa' }[result] || 'er';
   const icon = { ok: '✓', wa: '!', er: '✕' }[kind];
-  const heading = title || { success: 'Checked in', duplicate: 'Already checked in', wrong_session: 'Different session', invalid: 'Invalid QR' }[result] || 'Could not check in';
+  const heading = title || { success: 'Checked in', duplicate: 'Already checked in', wrong_session: 'Different event', invalid: 'Invalid QR' }[result] || 'Could not check in';
   let body = '';
   if (r) {
     const rows = [['Mobile', r.mobile], ['Gender', r.gender || '—'], ['Area', areaOf(r)], ['Age', age(r.dob)]];
@@ -420,7 +457,7 @@ function popupHtml({ result, registration: r, title, message }) {
   } else {
     body = `<p class="pm">${esc(message || (result === 'invalid' ? 'This code is not a registration pass for this event.' : 'Please try again.'))}</p>`;
   }
-  const hint = { duplicate: 'Do not allow a second entry with this pass.', wrong_session: 'This pass is for another session.' }[result];
+  const hint = { duplicate: 'Do not allow a second entry with this pass.', wrong_session: 'This pass is for another event.' }[result];
   return `<div class="card popc ${kind}" role="alertdialog" aria-live="assertive" aria-label="${esc(heading)}">
     <div class="ic">${icon}</div><h2>${esc(heading)}</h2>${body}${hint ? `<p class="ph2">${hint}</p>` : ''}
     <div class="pb2"><button class="btn g" id="pclose">Close</button><button class="btn" id="pnew">New scan</button></div></div>`;
@@ -434,22 +471,22 @@ function beep(good) {
     tones.forEach(([f, t, d]) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = good ? 'sine' : 'square'; o.frequency.value = f; g.gain.value = good ? 0.25 : 0.12; o.connect(g); g.connect(actx.destination); const st = actx.currentTime + t; o.start(st); o.stop(st + d); });
   } catch { }
 }
-function resPill(r) { return { success: '<span class="pill ok">Checked in</span>', duplicate: '<span class="pill wa">Already in</span>', wrong_session: '<span class="pill er">Other session</span>', invalid: '<span class="pill er">Invalid</span>' }[r] || esc(r); }
+function resPill(r) { return { success: '<span class="pill ok">Checked in</span>', duplicate: '<span class="pill wa">Already in</span>', wrong_session: '<span class="pill er">Other event</span>', invalid: '<span class="pill er">Invalid</span>' }[r] || esc(r); }
 function showRes({ result, registration: r }) {
   if (result === 'success') return `<div class="res ok"><b>✓ Checked in</b>${esc(r.name)} · ${r.mobile}<br><span class="sm">${esc(r.gender || '')} · ${esc(areaOf(r))} · Age ${age(r.dob)} · ${fmtDT(r.checkedInAt)}</span></div>`;
   if (result === 'duplicate') return `<div class="res wa"><b>Already checked in</b>${esc(r.name)} · ${r.mobile}<br><span class="sm">at ${fmtDT(r.checkedInAt)} by ${esc(r.checkedBy || '-')}</span></div>`;
-  if (result === 'wrong_session') return `<div class="res er"><b>Different session</b>${esc(r.name)} is registered for “${esc(r.sessionTitle)}” (${fmtD(r.sessionDate)})</div>`;
+  if (result === 'wrong_session') return `<div class="res er"><b>Different event</b>${esc(r.name)} is registered for “${esc(r.sessionTitle)}” (${fmtD(r.sessionDate)})</div>`;
   return '<div class="res er"><b>✕ Invalid QR</b><span class="sm">This code is not a registration pass.</span></div>';
 }
 
 /* ============ ADMIN SHELL ============ */
 function shell(active, html) {
   const L = (h, t) => `<a href="${h}" class="${active === h ? 'on' : ''}">${t}</a>`;
-  $('#app').innerHTML = `<div class="admin"><nav class="side">${L('#/admin', 'Dashboard')}${L('#/admin/registrations', 'Registrations')}${L('#/admin/sessions', 'Sessions')}${L('#/admin/scanners', 'Scanner activity')}${L('#/admin/users', 'Users')}${L('#/admin/logs', 'Time log')}</nav><div id="pane">${html}</div></div>`;
+  $('#app').innerHTML = `<div class="admin"><nav class="side">${L('#/admin', 'Dashboard')}${L('#/admin/registrations', 'Registrations')}${L('#/admin/sessions', 'Events')}${L('#/admin/scanners', 'Scanner activity')}${L('#/admin/users', 'Users')}${L('#/admin/logs', 'Time log')}${L('#/admin/settings', 'Settings')}</nav><div id="pane">${html}</div></div>`;
 }
 let sessionsCache = null;
 async function sessionList(force) { if (!sessionsCache || force) sessionsCache = (await api('scan/sessions')).sessions; return sessionsCache; }
-const sessFilter = (id, val, list) => `<select id="${id}" style="width:auto;min-width:220px"><option value="">All sessions</option>${list.map((s) => `<option value="${s.id}" ${String(s.id) === String(val) ? 'selected' : ''}>${esc(s.title)} — ${fmtD(s.date)}</option>`).join('')}</select>`;
+const sessFilter = (id, val, list) => `<select id="${id}" style="width:auto;min-width:220px"><option value="">All events</option>${list.map((s) => `<option value="${s.id}" ${String(s.id) === String(val) ? 'selected' : ''}>${esc(s.title)} — ${fmtD(s.date)}</option>`).join('')}</select>`;
 const pref = (k, v) => v === undefined ? (localStorage.getItem('sc_' + k) || '') : localStorage.setItem('sc_' + k, v);
 
 /* ============ ADMIN: DASHBOARD ============ */
@@ -510,7 +547,7 @@ async function adminRegs() {
   const rows = () => all.filter((r) => (!regF.st || (regF.st === 'in') === !!r.checkedInAt) && (!regF.g || r.gender === regF.g) && (!regF.q || [r.name, r.mobile, r.email, r.id, areaOf(r)].join(' ').toLowerCase().includes(regF.q.toLowerCase())));
   const draw = () => {
     const rs = rows();
-    $('#tb').innerHTML = `<p class="mu sm">${rs.length} of ${all.length} records</p><div class="tw"><table><tr><th>Name</th><th>Mobile / Email</th><th>Gender</th><th>Age</th><th>Area</th><th>Session</th><th>Registered</th><th>Check-in</th><th></th></tr>${rs.slice(0, 300).map((r) => `<tr><td><b>${esc(r.name)}</b><div class="tag">${r.id}</div></td><td>${r.mobile}<div class="mu sm">${esc(r.email)}</div></td><td>${esc(r.gender || '—')}</td><td>${age(r.dob)}</td><td>${esc(areaOf(r))}</td><td class="sm">${esc(r.sessionTitle)}</td><td class="sm">${fmtDT(r.createdAt)}</td><td>${r.checkedInAt ? `<span class="pill ok">In</span><div class="mu sm">${fmtDT(r.checkedInAt)}<br>by ${esc(r.checkedBy || '-')}</div>` : '<span class="pill wa">Pending</span>'}</td><td><div class="row"><a class="btn g sm" href="#/pass/${r.id}">QR</a>${r.checkedInAt ? `<button class="btn g sm" data-u="${r.id}">Undo</button>` : ''}<button class="btn d sm" data-d="${r.id}">Delete</button></div></td></tr>`).join('')}</table></div>${rs.length > 300 ? '<p class="mu sm">Showing first 300 — refine the search or export CSV for all.</p>' : ''}`;
+    $('#tb').innerHTML = `<p class="mu sm">${rs.length} of ${all.length} records</p><div class="tw"><table><tr><th>Name</th><th>Mobile / Email</th><th>Gender</th><th>Age</th><th>Area</th><th>Event</th><th>Registered</th><th>Check-in</th><th></th></tr>${rs.slice(0, 300).map((r) => `<tr><td><b>${esc(r.name)}</b><div class="tag">${r.id}</div></td><td>${r.mobile}<div class="mu sm">${esc(r.email)}</div></td><td>${esc(r.gender || '—')}</td><td>${age(r.dob)}</td><td>${esc(areaOf(r))}</td><td class="sm">${esc(r.sessionTitle)}</td><td class="sm">${fmtDT(r.createdAt)}</td><td>${r.checkedInAt ? `<span class="pill ok">In</span><div class="mu sm">${fmtDT(r.checkedInAt)}<br>by ${esc(r.checkedBy || '-')}</div>` : '<span class="pill wa">Pending</span>'}</td><td><div class="row"><a class="btn g sm" href="#/pass/${r.id}">QR</a>${r.checkedInAt ? `<button class="btn g sm" data-u="${r.id}">Undo</button>` : ''}<button class="btn d sm" data-d="${r.id}">Delete</button></div></td></tr>`).join('')}</table></div>${rs.length > 300 ? '<p class="mu sm">Showing first 300 — refine the search or export CSV for all.</p>' : ''}`;
     $('#tb').querySelectorAll('[data-d]').forEach((b) => (b.onclick = async () => {
       const r = all.find((x) => x.id === b.dataset.d); if (!confirm(`Delete registration of ${r.name} (${r.mobile})? This cannot be undone.`)) return;
       try { await api('admin/registrations', { method: 'DELETE', query: { id: r.id } }); all.splice(all.indexOf(r), 1); toast('Registration deleted'); draw(); } catch (e) { alert(e.message); }
@@ -525,44 +562,108 @@ async function adminRegs() {
   $('#fst').onchange = (e) => { regF.st = e.target.value; draw(); };
   $('#fg').onchange = (e) => { regF.g = e.target.value; draw(); };
   $('#fq').oninput = (e) => { regF.q = e.target.value; draw(); };
-  $('#exp').onclick = () => csv('registrations.csv', [['Pass ID', 'Name', 'Gender', 'DOB', 'Age', 'Mobile', 'Email', 'Area', 'Session', 'Session date', 'Registered at', 'Checked in', 'Check-in time', 'Scanned by'],
+  $('#exp').onclick = () => csv('registrations.csv', [['Pass ID', 'Name', 'Gender', 'DOB', 'Age', 'Mobile', 'Email', 'Area', 'Event', 'Event date', 'Registered at', 'Checked in', 'Check-in time', 'Scanned by'],
     ...rows().map((r) => [r.id, r.name, r.gender || '', r.dob, age(r.dob), r.mobile, r.email, areaOf(r), r.sessionTitle, r.sessionDate, new Date(r.createdAt).toLocaleString('en-IN'), r.checkedInAt ? 'Yes' : 'No', r.checkedInAt ? new Date(r.checkedInAt).toLocaleString('en-IN') : '', r.checkedBy || ''])]);
 }
 
-/* ============ ADMIN: SESSIONS ============ */
+/* ============ ADMIN: EVENTS ============ */
+const kindPill = (s) => s.kind === 'open' ? '<span class="pill n">Open for all</span>' : '<span class="pill wa">Registration & QR</span>';
 async function adminSessions() {
   const ok = guard(); shell('#/admin/sessions', '<div class="loading"><i></i></div>');
-  const { sessions: list } = await api('admin/sessions'); if (!ok()) return;
+  const [{ sessions: list }, { site }] = await Promise.all([api('admin/sessions'), api('admin/settings')]); if (!ok()) return;
   sessionsCache = null;
-  $('#pane').innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:14px"><h1 style="margin:0">Sessions</h1><button class="btn" id="add">+ New session</button></div>
-   <div class="card"><p class="mu sm">Session date, time, venue and notes appear on every QR pass. Only sessions with registration <b>Open</b> are shown on the public form.</p><div class="tw"><table><tr><th>Session</th><th>Date & time</th><th>Venue</th><th>Registered</th><th>Checked in</th><th>Registration</th><th></th></tr>
-   ${list.map((s) => `<tr><td><b>${esc(s.title)}</b></td><td class="sm">${sessLine(s)}</td><td class="sm">${esc(s.venue)}</td><td>${s.registered}</td><td>${s.checkedIn}</td><td><button class="btn sm ${s.open ? '' : 'g'}" data-t="${s.id}">${s.open ? 'Open' : 'Closed'}</button></td><td><div class="row"><button class="btn g sm" data-e="${s.id}">Edit</button><button class="btn d sm" data-d="${s.id}">Delete</button></div></td></tr>`).join('') || '<tr><td colspan=7 class="mu">No sessions</td></tr>'}</table></div></div><div id="mod"></div>`;
+  $('#pane').innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:14px"><h1 style="margin:0">Events</h1><button class="btn" id="add">+ New event</button></div>
+   <div class="card"><p class="mu sm"><b>Registration & QR</b> events have a registration form, QR pass and gate check-in. <b>Open for all</b> events are only shown on the home page. Past events are hidden from the home page automatically.</p><div class="tw"><table><tr><th>Event</th><th>Date & time</th><th>Venue</th><th>Registered</th><th>Checked in</th><th>Registration</th><th>Home page</th><th></th></tr>
+   ${list.map((s) => `<tr><td>${s.hasBanner ? `<img class="thumb" src="${bannerUrl(s)}" alt="">` : ''}<b>${esc(s.title)}</b><div>${kindPill(s)}</div></td><td class="sm">${sessLine(s)}</td><td class="sm">${esc(s.venue)}</td>
+     <td>${s.kind === 'open' ? '—' : s.registered}</td><td>${s.kind === 'open' ? '—' : s.checkedIn}</td>
+     <td>${s.kind === 'open' ? '<span class="mu sm">Not needed</span>' : `<button class="btn sm ${s.open ? '' : 'g'}" data-t="${s.id}">${s.open ? 'Open' : 'Closed'}</button>`}</td>
+     <td><button class="btn sm ${s.showOnHome ? 'o' : 'g'}" data-h="${s.id}">${s.showOnHome ? 'Shown' : 'Hidden'}</button></td>
+     <td><div class="row"><button class="btn g sm" data-e="${s.id}">Edit</button><button class="btn d sm" data-d="${s.id}">Delete</button></div></td></tr>`).join('') || '<tr><td colspan=8 class="mu">No events yet</td></tr>'}</table></div></div><div id="mod"></div>`;
   const byId = (id) => list.find((s) => String(s.id) === id);
-  $('#add').onclick = () => sessForm();
-  document.querySelectorAll('[data-e]').forEach((b) => (b.onclick = () => sessForm(byId(b.dataset.e))));
+  $('#add').onclick = () => eventForm(null, site);
+  document.querySelectorAll('[data-e]').forEach((b) => (b.onclick = () => eventForm(byId(b.dataset.e), site)));
   document.querySelectorAll('[data-t]').forEach((b) => (b.onclick = async () => { busy(b, true, '…'); try { const r = await api('admin/sessions/toggle', { method: 'POST', body: { id: Number(b.dataset.t) } }); toast(`Registration ${r.open ? 'opened' : 'closed'}`); adminSessions(); } catch (e) { alert(e.message); busy(b, false); } }));
+  document.querySelectorAll('[data-h]').forEach((b) => (b.onclick = async () => { busy(b, true, '…'); try { const r = await api('admin/sessions/home', { method: 'POST', body: { id: Number(b.dataset.h) } }); toast(r.showOnHome ? 'Shown on home page' : 'Hidden from home page'); adminSessions(); } catch (e) { alert(e.message); busy(b, false); } }));
   document.querySelectorAll('[data-d]').forEach((b) => (b.onclick = async () => {
-    const s = byId(b.dataset.d); if (!confirm(`Delete session "${s.title}"?`)) return;
-    try { await api('admin/sessions', { method: 'DELETE', query: { id: s.id } }); toast('Session deleted'); adminSessions(); } catch (e) { alert(e.message); }
+    const s = byId(b.dataset.d); if (!confirm(`Delete event "${s.title}"?`)) return;
+    try { await api('admin/sessions', { method: 'DELETE', query: { id: s.id } }); toast('Event deleted'); adminSessions(); } catch (e) { alert(e.message); }
   }));
 }
-function sessForm(s) {
-  const v = s || { title: 'Study Circle', date: todayStr(), start: '17:00', end: '20:00', venue: '', notes: '', open: true };
-  $('#mod').innerHTML = `<div class="modal"><div class="card"><h2>${s ? 'Edit' : 'New'} session</h2><form id="sf">
-   <label>Title *</label><input name="title" value="${esc(v.title)}" required maxlength="120">
+
+// Shrink a poster in the browser so it stays small in the database (~150 KB).
+async function shrinkImage(file, maxW = 1200) {
+  const url = URL.createObjectURL(file); const img = new Image();
+  try { await new Promise((ok, fail) => { img.onload = ok; img.onerror = () => fail(new Error('Could not read that image')); img.src = url; }); }
+  finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  const sc = Math.min(1, maxW / img.naturalWidth), c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+  let quality = 0.82, type = 'image/webp', out = c.toDataURL(type, quality);
+  if (!out.startsWith('data:image/webp')) { type = 'image/jpeg'; out = c.toDataURL(type, quality); }
+  while (out.length > 600000 && quality > 0.4) { quality -= 0.12; out = c.toDataURL(type, quality); }
+  if (out.length > 850000) throw new Error('Image is still too large after shrinking — please use a smaller image');
+  return out;
+}
+
+function eventForm(s, site) {
+  const v = s || { title: '', kind: 'registration', date: todayStr(), start: '17:00', end: '20:00', venue: site.venueName, description: '', notes: 'Please carry this QR pass. Gates open 30 minutes early.', open: true, showOnHome: true };
+  let newBanner = null, removeBanner = false;
+  $('#mod').innerHTML = `<div class="modal"><div class="card"><h2>${s ? 'Edit' : 'New'} event</h2><form id="sf">
+   <label>Title *</label><input name="title" value="${esc(v.title)}" required maxlength="120" placeholder="e.g. Study Circle, Mahapuja, Cultural Night">
+   <label>Event type *</label><div class="seg">
+     <label><input type="radio" name="kind" value="registration" ${v.kind !== 'open' ? 'checked' : ''}><span>Registration & QR check-in</span></label>
+     <label><input type="radio" name="kind" value="open" ${v.kind === 'open' ? 'checked' : ''}><span>Open for all</span></label></div>
    <div class="grid3" style="gap:10px"><div><label>Date *</label><input type="date" name="date" value="${v.date}" required></div><div><label>Start *</label><input type="time" name="start" value="${v.start}" required></div><div><label>End</label><input type="time" name="end" value="${v.end || ''}"></div></div>
    <label>Venue / place *</label><input name="venue" value="${esc(v.venue)}" required maxlength="200">
-   <label>Notes on pass</label><textarea name="notes" rows="2" maxlength="500">${esc(v.notes)}</textarea>
-   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="open" ${v.open ? 'checked' : ''} style="width:auto"> Registration open</label>
+   <label>Description (shown on home page)</label><textarea name="description" rows="3" maxlength="2000">${esc(v.description || '')}</textarea>
+   <label>Banner / poster image</label><div id="bprev" class="bprev">${s?.hasBanner ? `<img src="${bannerUrl(s)}" alt="">` : '<span class="mu sm">No banner — a maroon card with the event name is shown instead.</span>'}</div>
+   <div class="row" style="margin-top:8px"><label class="btn g sm" style="margin:0">Choose image<input type="file" accept="image/*" id="bfile" hidden></label><button type="button" class="btn d sm ${s?.hasBanner ? '' : 'hide'}" id="brm">Remove banner</button></div>
+   <div id="regOnly">
+     <label>Notes on QR pass</label><textarea name="notes" rows="2" maxlength="500">${esc(v.notes || '')}</textarea>
+     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="open" ${v.open ? 'checked' : ''} style="width:auto"> Registration open</label>
+   </div>
+   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="showOnHome" ${v.showOnHome !== false ? 'checked' : ''} style="width:auto"> Show on home page</label>
    <div class="err" id="se"></div>
    <div class="row" style="margin-top:16px;justify-content:flex-end"><button type="button" class="btn g" id="cx">Cancel</button><button class="btn" id="ssb">Save</button></div></form></div></div>`;
+  const f = $('#sf');
+  const syncKind = () => $('#regOnly').classList.toggle('hide', f.kind.value === 'open');
+  f.querySelectorAll('input[name="kind"]').forEach((r) => (r.onchange = syncKind)); syncKind();
   $('#cx').onclick = () => ($('#mod').innerHTML = '');
-  $('#sf').onsubmit = async (e) => {
-    e.preventDefault(); const f = e.target;
-    const d = { id: s?.id, title: f.title.value, date: f.date.value, start: f.start.value, end: f.end.value, venue: f.venue.value, notes: f.notes.value, open: f.open.checked };
+  $('#bfile').onchange = async (e) => {
+    const file = e.target.files[0]; if (!file) return; $('#se').textContent = '';
+    $('#bprev').innerHTML = '<span class="mu sm">Preparing image…</span>';
+    try { newBanner = await shrinkImage(file); removeBanner = false; $('#bprev').innerHTML = `<img src="${newBanner}" alt=""><span class="mu sm">${Math.round(newBanner.length * 0.75 / 1024)} KB after resizing</span>`; $('#brm').classList.remove('hide'); }
+    catch (err) { $('#bprev').innerHTML = ''; $('#se').textContent = err.message; }
+    e.target.value = '';
+  };
+  $('#brm').onclick = () => { newBanner = null; removeBanner = true; $('#bprev').innerHTML = '<span class="mu sm">Banner will be removed when you save.</span>'; $('#brm').classList.add('hide'); };
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const d = { id: s?.id, title: f.title.value, kind: f.kind.value, date: f.date.value, start: f.start.value, end: f.end.value, venue: f.venue.value,
+      description: f.description.value, notes: f.notes.value, open: f.open.checked, showOnHome: f.showOnHome.checked };
+    if (newBanner) d.banner = newBanner; else if (removeBanner) d.removeBanner = true;
     busy($('#ssb'), true, 'Saving…');
-    try { await api('admin/sessions', { method: s ? 'PUT' : 'POST', body: d }); toast('Session saved'); adminSessions(); }
+    try { await api('admin/sessions', { method: s ? 'PUT' : 'POST', body: d }); toast('Event saved'); adminSessions(); }
     catch (err) { $('#se').textContent = err.message; busy($('#ssb'), false); }
+  };
+}
+
+/* ============ ADMIN: SETTINGS ============ */
+async function adminSettings() {
+  const ok = guard(); shell('#/admin/settings', '<div class="loading"><i></i></div>');
+  const { site } = await api('admin/settings'); if (!ok()) return;
+  $('#pane').innerHTML = `<h1>Settings</h1><div class="card" style="max-width:640px"><h3>Mahotsav venue</h3><p class="mu sm">Shown on the home page with a map and a directions button.</p>
+   <form id="stf"><label>Venue name *</label><input name="venueName" value="${esc(site.venueName)}" maxlength="150">
+   <label>Address *</label><textarea name="address" rows="2" maxlength="300">${esc(site.address)}</textarea>
+   <label>Google Maps link</label><input name="mapUrl" value="${esc(site.mapUrl)}" maxlength="500" placeholder="https://maps.app.goo.gl/…">
+   <p class="mu sm">Used by the “Get directions” buttons. In Google Maps: open the place → Share → Copy link.</p>
+   <label>Map pin (optional)</label><input name="mapPin" value="${esc(site.mapPin || '')}" maxlength="60" placeholder="e.g. 22.9712, 72.6043">
+   <p class="mu sm">For an exact pin on the home-page map: in Google Maps on a computer, right-click the mandir, click the coordinates shown at the top (copies them) and paste here. Leave empty to locate by address.</p>
+   <div class="err" id="ste"></div><div class="row" style="margin-top:14px">${site.mapUrl ? `<a class="btn g" href="${esc(site.mapUrl)}" target="_blank" rel="noopener">Test link</a>` : ''}<button class="btn" id="stb">Save</button></div></form></div>`;
+  $('#stf').onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target; $('#ste').textContent = ''; busy($('#stb'), true, 'Saving…');
+    try { await api('admin/settings', { method: 'PUT', body: { venueName: f.venueName.value, address: f.address.value, mapUrl: f.mapUrl.value, mapPin: f.mapPin.value } }); toast('Settings saved — the home page updates within a minute'); adminSettings(); }
+    catch (err) { $('#ste').textContent = err.message; busy($('#stb'), false); }
   };
 }
 
