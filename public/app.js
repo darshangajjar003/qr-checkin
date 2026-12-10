@@ -206,7 +206,7 @@ async function home() {
   <div class="card venue"><div class="vgrid"><div class="vtx">
     <div class="vk">${PIN} Mahotsav venue</div><h2>${esc(site.venueName)}</h2><p>${esc(site.address)}</p>
     <div class="row">${site.mapUrl ? `<a class="btn" href="${esc(site.mapUrl)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''}<button class="btn o" id="copyAddr">Copy address</button></div></div>
-    <iframe src="${mapEmbed(site)}" title="Map of ${esc(site.venueName)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div></div>`;
+    <div class="mapw"><iframe src="${mapEmbed(site)}" title="Map of ${esc(site.venueName)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>${site.mapPin ? `<span class="mpin">${PIN}</span>` : ''}</div></div></div>`;
   $('#toEvents').onclick = () => $('#events').scrollIntoView({ behavior: 'smooth' });
   $('#copyAddr').onclick = async () => { try { await navigator.clipboard.writeText(`${site.venueName}, ${site.address}`); toast('Address copied'); } catch { toast(site.address); } };
 }
